@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Doodle Flip Challenge</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: "Comic Sans MS", cursive;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .background {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: url("https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/Asset%2022x%20-%20Copy-7EeAOdsrvczHhkObWFdlr3WxTpinOr.png?BoPO")
+          no-repeat center center fixed;
+        background-size: cover;
+        filter: blur(8px);
+        z-index: -1;
+      }
+
+      h1 {
+        margin-top: 20px;
+        color: #ffccff;
+        text-shadow: 2px 2px 4px #ff69b4;
+        font-size: 2.5rem;
+      }
+      #game-board {
+        display: grid;
+        grid-template-columns: repeat(4, 80px);
+        grid-gap: 15px;
+        margin: 20px;
+      }
+      .card {
+        width: 80px;
+        height: 80px;
+        background-color: #e6ccff;
+        border: 2px solid #ba68c8;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.3s;
+        user-select: none;
+        overflow: hidden;
+      }
+      .card img {
+        max-width: 100%;
+        max-height: 100%;
+        display: none;
+      }
+      .card.flipped img,
+      .card.matched img {
+        display: block;
+      }
+      .card.flipped,
+      .card.matched {
+        background-color: #ffe0f7;
+        transform: rotateY(180deg);
+      }
+      #score-board {
+        margin-top: 10px;
+        font-size: 1.2em;
+        color: #1b111c;
+        text-shadow: 1px 1px 2px #000;
+      }
+      #rules-box {
+        background: rgba(255, 255, 255, 0.9);
+        border: 2px solid #ba68c8;
+        padding: 20px;
+        border-radius: 12px;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0.8);
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+        text-align: center;
+        animation: popin 0.5s ease forwards;
+        z-index: 2;
+        width: 90%;
+        max-width: 400px;
+      }
+      @keyframes popin {
+        from {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(0.5);
+        }
+        to {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1);
+        }
+      }
+      #start-btn {
+        margin-top: 15px;
+        background-color: #ba68c8;
+        border: none;
+        padding: 10px 20px;
+        color: white;
+        font-size: 1rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.3s ease;
+      }
+      #start-btn:hover {
+        background-color: #9c27b0;
+      }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@farcade/game-sdk@latest/dist/index.min.js"></script>
+  </head>
+  <body>
+    <div class="background"></div>
+
+    <audio
+      id="bg-music"
+      loop
+      src="https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/bg-music-3B1jMXveXwG8tWtzELTa5fZmOMZILK.mp3?NYQb"
+    ></audio>
+    <audio
+      id="flip-sound"
+      src="https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/flip-ns9pHmxsV6XASVM4YsayrpBc6QXwoB.mp3?BCh1"
+    ></audio>
+    <audio
+      id="match-sound"
+      src="https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/match-ZTUpRewStIZtPQ6oBP1y5M32xKf5mN.mp3?k0AY"
+    ></audio>
+    <audio
+      id="win-sound"
+      src="https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/win-KgNYJOxGlaf9D0swUMhkUuz4VTJJBU.mp3?vMxj"
+    ></audio>
+
+    <div id="rules-box">
+      <h2>🎮 Game Rules</h2>
+      <p>Match all the cards by finding pairs.</p>
+      <p>You can flip only two cards at a time.</p>
+      <p>Score higher with fewer moves, faster time, and consecutive matches!</p>
+      <button id="start-btn">OK, Start Game</button>
+    </div>
+    <h1 style="display: none">🎨 DOOD Match!</h1>
+    <div id="game-board" style="display: none"></div>
+    <div id="score-board" style="display: none">
+      Moves: <span id="moves">0</span> | Score: <span id="score">0</span>
+    </div>
+
+    <script>
+      const imageUrls = [
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/1-iIejX2Y88xXQaaWYqVzvm4ApuY5ZS4.png?8M4c",
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/2-iDxYWGbGmwqKqfqKEQKoT9WKXTZnhc.png?n99Z",
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/3-VgQ1WjFpi0mg6TUucoxN5nC0qQqCkR.png?B7CP",
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/4-qNvYZXhyzDx8ZdRn07yiiQHVHD8a7B.png?4MCd",
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/5-Z2Ex1bQ2tpvdFxtHS4PItWLTFDsfx5.png?HsnC",
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/6-BZeCAv5GyxQUnRVkWf9y3NKuxI2y6g.png?314c",
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/7-uylT568quniDOPBVVj5sEjqCw1Z110.png?8Yh2",
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/Snail-y1Wqji0yRgvyhZBRnjzBWK0PEEVpsR.png?0WS6",
+      ];
+      let cardValues = [...imageUrls, ...imageUrls];
+      let board = document.getElementById("game-board");
+      let moves = 0;
+      let score = 1000; // Base score
+      let flipped = [];
+      let matchedPairs = 0;
+      let streak = 0;
+      let startTime = null;
+      const bonusPairs = [
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/1-iIejX2Y88xXQaaWYqVzvm4ApuY5ZS4.png?8M4c",
+        "https://lqy3lriiybxcejon.public.blob.vercel-storage.com/78d710e2-8966-458b-969c-016687b6505c/Snail-y1Wqji0yRgvyhZBRnjzBWK0PEEVpsR.png?0WS6",
+      ]; // Example bonus pairs
+
+      const bgMusic = document.getElementById("bg-music");
+      const flipSound = document.getElementById("flip-sound");
+      const matchSound = document.getElementById("match-sound");
+      const winSound = document.getElementById("win-sound");
+
+      function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [array[i], array[j]] = [array[j], array[i]];
+        }
+      }
+
+      function createBoard() {
+        shuffle(cardValues);
+        board.innerHTML = "";
+        cardValues.forEach((val, index) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.dataset.value = val;
+          card.dataset.index = index;
+          const img = document.createElement("img");
+          img.src = val;
+          card.appendChild(img);
+          card.addEventListener("click", flipCard);
+          board.appendChild(card);
+        });
+      }
+
+      function flipCard(e) {
+        const card = e.currentTarget;
+        if (card.classList.contains("flipped") || card.classList.contains("matched") || flipped.length === 2) return;
+
+        card.classList.add("flipped");
+        flipSound.play();
+        flipped.push(card);
+
+        if (flipped.length === 2) {
+          moves++;
+          document.getElementById("moves").textContent = moves;
+          window.FarcadeSDK.singlePlayer.actions.hapticFeedback();
+          checkMatch();
+        }
+      }
+
+      function checkMatch() {
+        const [card1, card2] = flipped;
+        if (card1.dataset.value === card2.dataset.value) {
+          card1.classList.add("matched");
+          card2.classList.add("matched");
+          matchedPairs++;
+          streak++;
+          matchSound.play();
+          // Bonus for matching bonus pairs
+          if (bonusPairs.includes(card1.dataset.value)) {
+            score += 100; // Bonus pair match
+          } else {
+            score += 50; // Regular match
+          }
+          score += streak * 20; // Streak bonus
+          document.getElementById("score").textContent = score;
+          flipped = [];
+          if (matchedPairs === imageUrls.length) {
+            const timeTaken = Math.floor((Date.now() - startTime) / 1000);
+            const finalScore = Math.max(score - moves * 5 - timeTaken * 2, 0);
+            winSound.play();
+            setTimeout(() => {
+              alert(`You won! Score: ${finalScore}`);
+              window.FarcadeSDK.singlePlayer.actions.gameOver({ score: finalScore });
+            }, 500);
+          }
+        } else {
+          streak = 0; // Reset streak on wrong match
+          score -= 5; // Penalty for wrong flip
+          document.getElementById("score").textContent = score;
+          setTimeout(() => {
+            card1.classList.remove("flipped");
+            card2.classList.remove("flipped");
+            flipped = [];
+          }, 1000);
+        }
+      }
+
+      function resetGame() {
+        moves = 0;
+        score = 1000;
+        matchedPairs = 0;
+        flipped = [];
+        streak = 0;
+        startTime = Date.now();
+        document.getElementById("moves").textContent = 0;
+        document.getElementById("score").textContent = score;
+        createBoard();
+      }
+
+      window.FarcadeSDK.singlePlayer.actions.ready();
+      window.FarcadeSDK.on("play_again", resetGame);
+      window.FarcadeSDK.on("toggle_mute", (data) => {
+        bgMusic.muted = data.isMuted;
+        flipSound.muted = data.isMuted;
+        matchSound.muted = data.isMuted;
+        winSound.muted = data.isMuted;
+        console.log("Muted:", data.isMuted);
+      });
+
+      document.getElementById("start-btn").addEventListener("click", () => {
+        document.getElementById("rules-box").style.display = "none";
+        document.querySelector("h1").style.display = "block";
+        document.getElementById("game-board").style.display = "grid";
+        document.getElementById("score-board").style.display = "block";
+        startTime = Date.now();
+        bgMusic.play();
+        createBoard();
+      });
+    </script>
+  </body>
+</html>
